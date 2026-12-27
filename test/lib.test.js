@@ -69,3 +69,18 @@ test('nabídne jen rozlišení, která videa opravdu mají', () => {
   assert.deepStrictEqual(values([sizes(240), sizes(1080)]),
     ['360:360', '480:480', '720:720', '1080:1080']);
 });
+
+test('postup dávky a zbývající čas', () => {
+  const parts = [{ weight: 300, fraction: 1 }, { weight: 100, fraction: 0 }];
+  assert.deepStrictEqual(lib.progress(parts, 30000), { percent: 75, remaining: 10000 });
+  assert.strictEqual(lib.progress(parts, 500).remaining, null);
+  assert.strictEqual(lib.formatTime(10000), '10 s');
+  assert.strictEqual(lib.formatTime(125000), '2 min 5 s');
+});
+
+test('čas souboru se počítá z nedávné rychlosti', () => {
+  const samples = [{ at: 10000, percent: 40 }, { at: 20000, percent: 60 }];
+  assert.strictEqual(lib.recentEta(samples, 20000), 20000);
+  assert.strictEqual(lib.recentEta(samples, 11000), null);
+  assert.strictEqual(lib.recentEta([], 11000), null);
+});

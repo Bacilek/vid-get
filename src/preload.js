@@ -5,7 +5,8 @@ contextBridge.exposeInMainWorld('api', {
   title: (id) => ipcRenderer.invoke('title', id),
   playlist: (list) => ipcRenderer.invoke('playlist', list),
   download: (request) => ipcRenderer.invoke('download', request),
-  cancel: (id) => ipcRenderer.invoke('cancel', id),
+  cancel: () => ipcRenderer.invoke('cancel'),
+  forget: (key) => ipcRenderer.invoke('forget', key),
   openFolder: () => ipcRenderer.invoke('open-folder'),
   onProgress: (callback) => ipcRenderer.on('progress', (_e, data) => callback(data)),
 });

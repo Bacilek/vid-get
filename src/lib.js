@@ -149,9 +149,37 @@
     return `${bytes.toFixed(i < 2 || bytes >= 100 ? 0 : 1).replace('.', ',')} ${units[i]}`;
   }
 
+  // Celkový postup dávky: parts = [{ weight, fraction }], zbývající čas z dosavadní rychlosti
+  function progress(parts, elapsedMs) {
+    const total = parts.reduce((sum, p) => sum + p.weight, 0);
+    const done = parts.reduce((sum, p) => sum + p.weight * p.fraction, 0);
+    const fraction = total ? done / total : 0;
+    const known = fraction >= 0.02 && elapsedMs >= 2000;
+    return {
+      percent: Math.floor(fraction * 100),
+      remaining: known ? (elapsedMs * (1 - fraction)) / fraction : null,
+    };
+  }
+
+  // Zbývající čas souboru z nedávné rychlosti; samples = [{ at, percent }]
+  function recentEta(samples, now) {
+    const first = samples?.[0];
+    const last = samples?.[samples.length - 1];
+    if (!first || now - first.at < 2000 || last.percent <= first.percent) return null;
+    return ((now - first.at) * (100 - last.percent)) / (last.percent - first.percent);
+  }
+
+  function formatTime(ms) {
+    const seconds = Math.max(1, Math.round(ms / 1000));
+    if (seconds < 60) return `${seconds} s`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} min ${seconds % 60} s`;
+    return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  }
+
   const api = {
     HEIGHTS, BITRATES, parseInput, folderName, sanitizeName, uniqueName,
-    pickVideo, formatSize, videoEstimate, videoOptions, audioEstimate, humanSize,
+    pickVideo, formatSize, videoEstimate, videoOptions, audioEstimate, humanSize, progress, recentEta, formatTime,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else window.lib = api;

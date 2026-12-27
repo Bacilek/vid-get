@@ -1,7 +1,7 @@
 {
   "name": "vid-get",
   "productName": "vid-get",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hromadné stahování videí a zvuku z YouTube",
   "author": "Marek Doupovec",
   "license": "MIT",

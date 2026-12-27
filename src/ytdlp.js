@@ -78,8 +78,8 @@ async function run(args, { onLine, signal } = {}) {
 
 const videoUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
 
-async function videoInfo(id) {
-  return JSON.parse(await run(['-J', '--no-playlist', '--', videoUrl(id)]));
+async function videoInfo(id, signal) {
+  return JSON.parse(await run(['-J', '--no-playlist', '--', videoUrl(id)], { signal }));
 }
 
 // Samotný název je k dispozici mnohem dřív než formáty z yt-dlp
@@ -93,9 +93,13 @@ async function quickTitle(id) {
   }
 }
 
-async function playlistIds(list) {
-  const out = await run(['-J', '--flat-playlist', '--', `https://www.youtube.com/playlist?list=${list}`]);
-  return (JSON.parse(out).entries || []).map((e) => e.id).filter(Boolean);
+// Jeden dotaz vrátí ID, názvy i délky všech videí
+async function playlistEntries(list, signal) {
+  const url = `https://www.youtube.com/playlist?list=${list}`;
+  const out = await run(['-J', '--flat-playlist', '--', url], { signal });
+  return (JSON.parse(out).entries || [])
+    .filter((e) => e.id)
+    .map((e) => ({ id: e.id, title: e.title || e.id, duration: e.duration || null }));
 }
 
-module.exports = { init, run, videoUrl, videoInfo, quickTitle, playlistIds };
+module.exports = { init, run, videoUrl, videoInfo, quickTitle, playlistEntries };

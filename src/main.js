@@ -9,6 +9,7 @@ const DOWNLOAD_PARALLEL = 2;
 
 const videos = new Map(); // id -> { title, duration, formats }
 const jobs = new Map(); // id -> AbortController
+const loading = new Map(); // klíč položky -> AbortController dotazu na metadata
 const reserved = new Set(); // názvy souborů, které se právě stahují
 let win;
 let lastFolder = null;
@@ -38,8 +39,20 @@ const send = (data) => {
   if (win && !win.isDestroyed()) win.webContents.send('progress', data);
 };
 
+// Dotaz jde zrušit, když uživatel položku odstraní dřív, než na ni přijde řada
+async function cancellable(key, task) {
+  loading.get(key)?.abort();
+  const controller = new AbortController();
+  loading.set(key, controller);
+  try {
+    return await metadataQueue(() => task(controller.signal));
+  } finally {
+    if (loading.get(key) === controller) loading.delete(key);
+  }
+}
+
 async function loadVideo(id) {
-  const info = await metadataQueue(() => ytdlp.videoInfo(id));
+  const info = await cancellable(id, (signal) => ytdlp.videoInfo(id, signal));
   const duration = info.is_live ? null : info.duration || null;
   const formats = info.formats || [];
   videos.set(id, { title: info.title || id, duration, formats });
@@ -59,6 +72,7 @@ async function download(id, format, quality, folder) {
   if (format === 'mp3') {
     args = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', `${quality}K`];
   } else {
+    if (!formats) throw new Error('Informace o videu ještě nejsou načtené');
     const pick = lib.pickVideo(formats, quality);
     if (!pick) throw new Error('Video nemá žádnou obrazovou stopu');
     const ids = [pick.video, pick.audio].filter(Boolean).map((f) => f.format_id).join('+');
@@ -128,7 +142,11 @@ ipcMain.handle('title', (_e, id) => (/^[A-Za-z0-9_-]{11}$/.test(id) ? ytdlp.quic
 ipcMain.handle('playlist', async (_e, list) => {
   if (!/^[A-Za-z0-9_-]+$/.test(list)) return { error: 'Neplatný playlist' };
   try {
-    return { ids: await metadataQueue(() => ytdlp.playlistIds(list)) };
+    const entries = await cancellable(`list:${list}`, (signal) => ytdlp.playlistEntries(list, signal));
+    for (const { id, title, duration } of entries) {
+      if (!videos.has(id)) videos.set(id, { title, duration, formats: null });
+    }
+    return { entries };
   } catch (err) {
     return { error: err.message };
   }
@@ -156,9 +174,12 @@ ipcMain.handle('download', async (_e, { ids, format, quality }) => {
   return { folder };
 });
 
-ipcMain.handle('cancel', (_e, id) => {
-  if (id) jobs.get(id)?.abort();
-  else jobs.forEach((job) => job.abort());
+ipcMain.handle('cancel', () => jobs.forEach((job) => job.abort()));
+
+// Položka odebraná ze zásobníku: zrušit dotaz i stahování
+ipcMain.handle('forget', (_e, key) => {
+  loading.get(key)?.abort();
+  jobs.get(key)?.abort();
 });
 
 ipcMain.handle('open-folder', () => {
@@ -197,6 +218,6 @@ if (!app.requestSingleInstanceLock()) {
     fs.rmSync(path.join(app.getPath('userData'), 'tmp'), { recursive: true, force: true });
     createWindow();
   });
-  app.on('before-quit', () => jobs.forEach((job) => job.abort()));
+  app.on('before-quit', () => [...loading.values(), ...jobs.values()].forEach((c) => c.abort()));
   app.on('window-all-closed', () => app.quit());
 }

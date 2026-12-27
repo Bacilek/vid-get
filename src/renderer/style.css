@@ -55,8 +55,9 @@ main { flex: 1; overflow-y: auto; padding: 4px 20px 16px; }
   gap: 8px;
   max-width: 100%;
   padding: 7px 12px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  cursor: pointer;
+  background: var(--surface);
 }
 
 .chip .fill {
@@ -71,9 +72,16 @@ main { flex: 1; overflow-y: auto; padding: 4px 20px 16px; }
 .chip span { position: relative; white-space: nowrap; }
 .chip .title { overflow: hidden; text-overflow: ellipsis; }
 .chip .meta { color: var(--muted); font-size: 12px; }
-.chip .x { color: var(--muted); }
-.chip:hover { border-color: var(--bad); }
-.chip:hover .x { color: var(--bad); }
+.chip .x { position: relative; padding: 0 4px; border: 0; background: none; color: var(--muted); }
+.chip .x:hover, .chip .x:focus-visible { color: var(--bad); }
+.chip.downloading, .chip.processing { border-color: var(--accent); }
+.chip.downloading .fill { opacity: 0.45; }
+.chip .meta { font-variant-numeric: tabular-nums; }
+
+#batch { margin-bottom: 12px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.track { height: 6px; margin-bottom: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#bar { width: 0; height: 100%; background: var(--accent); transition: width 0.3s; }
+#batch-now { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chip.loading .title { color: var(--muted); }
 .chip.done { border-color: var(--ok); }
 .chip.done .meta { color: var(--ok); }

@@ -4,12 +4,17 @@
 
 Desktopová appka pro Windows na hromadné stahování videí (MP4) a zvuku (MP3) z YouTube.
 
-- Vlož jeden nebo víc odkazů (Ctrl+V). Každé video se objeví jako bublinka s názvem, kliknutím ji odstraníš.
+- Vlož jeden nebo víc odkazů (Ctrl+V). Každé video se objeví jako bublinka s názvem, křížkem ji odstraníš.
 - Odkaz na playlist se rozbalí na jednotlivá videa. U videa z playlistu se bere jen to video.
 - MP4 až do 4K (nabízejí se jen rozlišení, která videa opravdu mají), MP3 128 až 320 kbps. U každé položky i celkem vidíš odhadovanou velikost.
 - Stahuje se do `Downloads\vid-get_dd-mm-yy`. Soubor se jmenuje podle titulu videa.
+- Během stahování vidíš postup a zbývající čas u každého souboru i celkem. Po dokončení se složka sama otevře.
 
-## Spuštění a instalace
+## Stažení
+
+Hotový instalátor pro 64bitové Windows najdeš v [posledním vydání](https://github.com/Bacilek/vid-get/releases/latest).
+
+## Spuštění a instalace ze zdrojů
 
 Potřebuješ [Node.js](https://nodejs.org) 22 nebo novější.
 
