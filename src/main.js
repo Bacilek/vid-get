@@ -126,6 +126,8 @@ ipcMain.handle('video', async (_e, id) => {
   }
 });
 
+ipcMain.handle('title', (_e, id) => (/^[A-Za-z0-9_-]{11}$/.test(id) ? ytdlp.quickTitle(id) : null));
+
 ipcMain.handle('playlist', async (_e, list) => {
   if (!/^[A-Za-z0-9_-]+$/.test(list)) return { error: 'Neplatný playlist' };
   try {

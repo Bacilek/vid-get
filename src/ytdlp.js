@@ -82,9 +82,20 @@ async function videoInfo(id) {
   return JSON.parse(await run(['-J', '--no-playlist', '--', videoUrl(id)]));
 }
 
+// Samotný název je k dispozici mnohem dřív než formáty z yt-dlp
+async function quickTitle(id) {
+  try {
+    const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoUrl(id))}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    return res.ok ? (await res.json()).title || null : null;
+  } catch {
+    return null;
+  }
+}
+
 async function playlistIds(list) {
   const out = await run(['-J', '--flat-playlist', '--', `https://www.youtube.com/playlist?list=${list}`]);
   return (JSON.parse(out).entries || []).map((e) => e.id).filter(Boolean);
 }
 
-module.exports = { init, run, videoUrl, videoInfo, playlistIds };
+module.exports = { init, run, videoUrl, videoInfo, quickTitle, playlistIds };

@@ -19,7 +19,7 @@ function estimate(item) {
 
 function meta(item) {
   switch (item.state) {
-    case 'loading': return '';
+    case 'loading': return 'zjišťuji velikost…';
     case 'queued': return 've frontě';
     case 'downloading': return `${item.percent} %`;
     case 'processing': return 'zpracovávám…';
@@ -121,14 +121,19 @@ function createChip(id, label) {
 
 async function addVideo(id) {
   if (items.has(id)) return false;
-  const item = createChip(id, `načítám ${id}…`);
+  const item = createChip(id, 'načítám…');
   renderFooter();
+  window.api.title(id).then((title) => {
+    if (!title || item.state !== 'loading') return;
+    item.label = title;
+    renderItem(item);
+  });
   const result = await window.api.video(id);
   if (items.get(id) !== item) return true; // mezitím odstraněno
   if (result.error) {
     item.state = 'error';
     item.message = result.error;
-    item.label = `youtu.be/${id}`;
+    if (item.label === 'načítám…') item.label = `youtu.be/${id}`;
   } else {
     item.state = 'ready';
     item.info = result;
@@ -141,7 +146,7 @@ async function addVideo(id) {
 async function addPlaylist(list) {
   const key = `list:${list}`;
   if (items.has(key)) return;
-  const item = createChip(key, 'načítám playlist…');
+  const item = createChip(key, 'playlist…');
   renderFooter();
   const result = await window.api.playlist(list);
   if (items.get(key) !== item) return;
