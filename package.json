@@ -1,7 +1,7 @@
 {
   "name": "vid-get",
   "productName": "vid-get",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Hromadné stahování videí a zvuku z YouTube",
   "author": "Marek Doupovec",
   "license": "MIT",
@@ -17,7 +17,8 @@
     "appId": "cz.bacilek.vidget",
     "files": [
       "src/**/*",
-      "assets/icon.ico"
+      "assets/icon.ico",
+      "assets/icon.png"
     ],
     "extraResources": [
       {
@@ -42,5 +43,6 @@
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
-  }
+  },
+  "repository": "github:Bacilek/vid-get"
 }
