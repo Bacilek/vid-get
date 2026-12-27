@@ -60,3 +60,12 @@ test('čitelná velikost', () => {
   assert.strictEqual(lib.humanSize(1440000), '1,4 MB');
   assert.strictEqual(lib.humanSize(null), '?');
 });
+
+test('nabídne jen rozlišení, která videa opravdu mají', () => {
+  const sizes = (max) => Object.fromEntries(lib.HEIGHTS.map((h) => [h, { res: Math.min(h, max) }]));
+  const values = (list) => lib.videoOptions(list).map((o) => `${o.value}:${o.res}`);
+  assert.deepStrictEqual(values([sizes(720)]), ['360:360', '480:480', '720:720']);
+  assert.deepStrictEqual(values([sizes(240)]), ['360:240']);
+  assert.deepStrictEqual(values([sizes(240), sizes(1080)]),
+    ['360:360', '480:480', '720:720', '1080:1080']);
+});

@@ -122,6 +122,20 @@
     return { res: pick.res, size: v === null || a === null ? null : v + a };
   }
 
+  // Nabídka rozlišení podle toho, co videa v zásobníku opravdu mají.
+  // sizes: pro každé video výsledky videoEstimate podle HEIGHTS
+  function videoOptions(sizes) {
+    const options = [];
+    let previous = null;
+    for (const height of HEIGHTS) {
+      const found = sizes.map((s) => s[height]?.res || 0);
+      if (!found.some((res, i) => res && (!previous || res > previous[i]))) continue;
+      options.push({ value: height, res: Math.max(...found) });
+      previous = found;
+    }
+    return options;
+  }
+
   const audioEstimate = (kbps, duration) => (duration ? (kbps * 1000 / 8) * duration : null);
 
   function humanSize(bytes) {
@@ -137,7 +151,7 @@
 
   const api = {
     HEIGHTS, BITRATES, parseInput, folderName, sanitizeName, uniqueName,
-    pickVideo, formatSize, videoEstimate, audioEstimate, humanSize,
+    pickVideo, formatSize, videoEstimate, videoOptions, audioEstimate, humanSize,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else window.lib = api;

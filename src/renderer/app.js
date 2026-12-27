@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const { HEIGHTS, BITRATES, parseInput, audioEstimate, humanSize } = window.lib;
+const { HEIGHTS, BITRATES, videoOptions, parseInput, audioEstimate, humanSize } = window.lib;
 
 const items = new Map(); // id -> položka zásobníku
 const settings = {
@@ -9,12 +9,23 @@ const settings = {
 };
 let busy = false;
 
-const quality = () => settings[settings.format];
+// Dokud není co nabídnout, ukazují se všechna rozlišení
+function mp4Options() {
+  const found = videoOptions([...items.values()].filter((i) => i.info).map((i) => i.info.sizes));
+  return found.length ? found : HEIGHTS.map((h) => ({ value: h, res: h }));
+}
+
+// Uložená volba zůstává, jen se ořízne na to, co je k dispozici
+function quality() {
+  if (settings.format === 'mp3') return settings.mp3;
+  const values = mp4Options().map((o) => o.value);
+  return values.filter((v) => v <= settings.mp4).pop() ?? values[0];
+}
 
 function estimate(item) {
   if (!item.info) return null;
   if (settings.format === 'mp3') return audioEstimate(settings.mp3, item.info.duration);
-  return item.info.sizes[settings.mp4]?.size ?? null;
+  return item.info.sizes[quality()]?.size ?? null;
 }
 
 function meta(item) {
@@ -28,9 +39,9 @@ function meta(item) {
     default: {
       if (item.info.live) return 'živé vysílání · ?';
       const size = estimate(item);
-      const res = settings.format === 'mp4' ? item.info.sizes[settings.mp4]?.res : null;
-      const lower = res && res !== settings.mp4 ? `${res}p · ` : '';
-      return size === null ? `${lower}?` : `${lower}~${humanSize(size)}`;
+      const res = settings.format === 'mp4' ? item.info.sizes[quality()]?.res : null;
+      const prefix = res ? `${res}p · ` : '';
+      return size === null ? `${prefix}?` : `${prefix}~${humanSize(size)}`;
     }
   }
 }
@@ -48,6 +59,8 @@ function renderItem(item) {
 const pending = () => [...items.values()].filter((i) => i.info && !i.info.live && i.state !== 'done');
 
 function renderFooter() {
+  renderQuality();
+  items.forEach(renderItem);
   const list = pending();
   const sizes = list.map(estimate);
   const known = sizes.reduce((sum, s) => sum + (s || 0), 0);
@@ -72,23 +85,27 @@ function renderFooter() {
 }
 
 function renderQuality() {
-  const video = settings.format === 'mp4';
-  $('quality').replaceChildren(...(video ? HEIGHTS : BITRATES).map((q) => {
-    const label = video ? `${q}p${q === 2160 ? ' (4K)' : ''}` : `${q} kbps`;
-    return new Option(label, q, false, q === quality());
-  }));
+  const options = settings.format === 'mp4'
+    ? mp4Options().map((o) => [o.value, `${o.res}p${o.res >= 2160 ? ' (4K)' : ''}`])
+    : BITRATES.map((b) => [b, `${b} kbps`]);
+  // Seznam se přestavuje jen při změně, aby se nezavíral pod rukou
+  const key = JSON.stringify(options);
+  if ($('quality').dataset.key !== key) {
+    $('quality').replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+    $('quality').dataset.key = key;
+  }
+  $('quality').value = quality();
 }
 
 // Po změně formátu jde už stažené stáhnout znovu
 function settingsChanged() {
   localStorage.setItem('format', settings.format);
-  localStorage.setItem(settings.format, quality());
+  localStorage.setItem(settings.format, settings[settings.format]);
   for (const item of items.values()) {
     if (item.info && ['done', 'error'].includes(item.state)) {
       item.state = 'ready';
       item.message = null;
     }
-    renderItem(item);
   }
   $('open').hidden = true;
   renderFooter();
@@ -193,7 +210,6 @@ document.querySelectorAll('#formats button').forEach((button) => {
   button.addEventListener('click', () => {
     if (settings.format === button.dataset.format) return;
     settings.format = button.dataset.format;
-    renderQuality();
     settingsChanged();
   });
 });
@@ -242,5 +258,4 @@ window.api.onProgress(({ id, state, percent, size, message }) => {
   renderFooter();
 });
 
-renderQuality();
 renderFooter();
