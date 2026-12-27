@@ -6,7 +6,8 @@
     </linearGradient>
   </defs>
   <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <!-- trojúhelník „play“ otočený dolů jako hrot šipky -->
-  <path d="M108 48h40v64h38c10 0 15 11 9 19l-58 62c-5 5-13 5-18 0l-58-62c-6-8-1-19 9-19h38z" fill="#fff"/>
-  <rect x="62" y="204" width="132" height="20" rx="10" fill="#fff"/>
+  <!-- šipka dolů s trojúhelníkem „play“ v hrotu -->
+  <path d="M104 36h48v52h50c13 0 19 15 10 25l-73 79c-6 6-16 6-22 0l-73-79c-9-10-3-25 10-25h50z" fill="#fff"/>
+  <path d="M106 100l58 34-58 34z" fill="#6247ea" stroke="#6247ea" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="58" y="208" width="140" height="20" rx="10" fill="#fff"/>
 </svg>
