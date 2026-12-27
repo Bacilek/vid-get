@@ -340,7 +340,8 @@ window.api.onProgress(({ id, state, percent, size, message }) => {
   if (!item) return;
   if (state === 'downloading') {
     const now = Date.now();
-    if (item.state !== 'downloading') item.samples = [];
+    // Po opakovaném pokusu procenta začínají znovu
+    if (item.state !== 'downloading' || percent < item.samples.at(-1).percent) item.samples = [];
     item.samples.push({ at: now, percent });
     while (item.samples.length > 2 && now - item.samples[0].at > 15000) item.samples.shift();
   }

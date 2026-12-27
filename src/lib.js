@@ -177,9 +177,25 @@
     return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   }
 
+  // Interpret a název skladby: údaje z YouTube Music, jinak "Interpret - Název" z titulu,
+  // jinak jako zdroj poslouží jméno kanálu
+  function songInfo(meta) {
+    const list = meta.artists?.length ? meta.artists : [meta.artist];
+    const known = [...new Set(list.filter(Boolean))].join(', ');
+    const album = meta.album || '';
+    if (known && meta.track) return { artist: known, title: meta.track, album };
+    const junk = /\s*[([][^)\]]*\b(official|oficial|oficiální|video|audio|lyrics?|visuali[sz]er|klip|videoklip|hd|hq|4k|remaster(ed)?)\b[^)\]]*[)\]]/gi;
+    const clean = String(meta.title || '').replace(junk, '').trim() || String(meta.title || '');
+    const split = clean.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    if (split) return { artist: split[1].trim(), title: split[2].trim(), album };
+    const channel = String(meta.channel || meta.uploader || '')
+      .replace(/(\s+-\s+Topic|VEVO|\s+Official)$/i, '').trim();
+    return { artist: known || channel, title: meta.track || clean, album };
+  }
+
   const api = {
     HEIGHTS, BITRATES, parseInput, folderName, sanitizeName, uniqueName,
-    pickVideo, formatSize, videoEstimate, videoOptions, audioEstimate, humanSize, progress, recentEta, formatTime,
+    pickVideo, formatSize, videoEstimate, videoOptions, audioEstimate, humanSize, progress, recentEta, formatTime, songInfo,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else window.lib = api;

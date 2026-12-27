@@ -71,7 +71,7 @@ async function run(args, { onLine, signal } = {}) {
       signal?.removeEventListener('abort', abort);
       if (signal?.aborted) reject(new Error('Zrušeno'));
       else if (code === 0) resolve(stdout);
-      else reject(new Error(errorText(stderr)));
+      else reject(Object.assign(new Error(errorText(stderr)), { detail: stderr.slice(-4000) }));
     });
   });
 }
@@ -80,6 +80,42 @@ const videoUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
 
 async function videoInfo(id, signal) {
   return JSON.parse(await run(['-J', '--no-playlist', '--', videoUrl(id)], { signal }));
+}
+
+// Uloží MP3 s tagy a čtvercovým obalem; zvuk se jen kopíruje
+function tagMp3({ input, output, cover, tags }, signal) {
+  const args = ['-v', 'error', '-y', '-i', input];
+  if (cover) args.push('-i', cover);
+  args.push('-map', '0:a', '-c:a', 'copy');
+  if (cover) {
+    args.push('-map', '1:v', '-c:v', 'mjpeg', '-q:v', '4',
+      '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale='min(600,iw)':-1",
+      '-disposition:v', 'attached_pic', '-metadata:s:v', 'comment=Cover (front)');
+  }
+  for (const [key, value] of Object.entries(tags)) {
+    if (value) args.push('-metadata', `${key}=${value}`);
+  }
+  args.push('-id3v2_version', '3', output);
+  return new Promise((resolve, reject) => {
+    execFile(path.join(ffmpegDir, 'ffmpeg.exe'), args, { windowsHide: true, signal },
+      (err, _out, stderr) => (err ? reject(Object.assign(new Error('Uložení MP3 selhalo'), { detail: stderr })) : resolve()));
+  });
+}
+
+// Náhled videa jako obal; když není, obejdeme se bez něj
+async function fetchCover(id, file, signal) {
+  for (const name of ['maxresdefault', 'mqdefault']) {
+    try {
+      const res = await fetch(`https://i.ytimg.com/vi/${id}/${name}.jpg`,
+        { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) });
+      if (!res.ok) continue;
+      fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+      return file;
+    } catch {
+      if (signal.aborted) break;
+    }
+  }
+  return null;
 }
 
 // Samotný název je k dispozici mnohem dřív než formáty z yt-dlp
@@ -102,4 +138,4 @@ async function playlistEntries(list, signal) {
     .map((e) => ({ id: e.id, title: e.title || e.id, duration: e.duration || null }));
 }
 
-module.exports = { init, run, videoUrl, videoInfo, quickTitle, playlistEntries };
+module.exports = { init, run, videoUrl, videoInfo, quickTitle, playlistEntries, tagMp3, fetchCover };

@@ -84,3 +84,12 @@ test('čas souboru se počítá z nedávné rychlosti', () => {
   assert.strictEqual(lib.recentEta(samples, 11000), null);
   assert.strictEqual(lib.recentEta([], 11000), null);
 });
+
+test('interpret a název skladby', () => {
+  const info = (meta) => { const s = lib.songInfo(meta); return [s.artist, s.title]; };
+  assert.deepStrictEqual(info({ title: 'x', artists: ['Olympic', 'Olympic'], track: 'Dávno' }), ['Olympic', 'Dávno']);
+  assert.deepStrictEqual(info({ title: 'Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)' }),
+    ['Rick Astley', 'Never Gonna Give You Up']);
+  assert.deepStrictEqual(info({ title: 'Dávno', channel: 'Olympic - Topic' }), ['Olympic', 'Dávno']);
+  assert.deepStrictEqual(info({ title: 'Song (feat. X)', uploader: 'BandVEVO' }), ['Band', 'Song (feat. X)']);
+});

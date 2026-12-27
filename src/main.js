@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const lib = require('./lib');
@@ -13,6 +13,17 @@ const loading = new Map(); // klíč položky -> AbortController dotazu na metad
 const reserved = new Set(); // názvy souborů, které se právě stahují
 let win;
 let lastFolder = null;
+
+// Chyby pro dohledání příčiny, nejvýš asi 1 MB a jedna starší kopie
+function logError(context, err) {
+  const file = path.join(app.getPath('userData'), 'log.txt');
+  try {
+    if (fs.existsSync(file) && fs.statSync(file).size > 1e6) fs.renameSync(file, `${file}.old`);
+    fs.appendFileSync(file, `${new Date().toISOString()} ${context}: ${err.message}\n${err.detail ? `${err.detail.trim()}\n` : ''}`);
+  } catch {
+    // kvůli logu se nic nezastaví
+  }
+}
 
 function limiter(max) {
   let active = 0;
@@ -70,7 +81,8 @@ async function download(id, format, quality, folder) {
   let args;
   let weights = [1];
   if (format === 'mp3') {
-    args = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', `${quality}K`];
+    args = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', `${quality}K`,
+      '--print-to-file', 'before_dl:%(.{artists,artist,track,album,title,channel,uploader})j'];
   } else {
     if (!formats) throw new Error('Informace o videu ještě nejsou načtené');
     const pick = lib.pickVideo(formats, quality);
@@ -85,10 +97,21 @@ async function download(id, format, quality, folder) {
 
   fs.mkdirSync(folder, { recursive: true });
   const key = (file) => path.join(folder, file).toLowerCase();
-  const name = lib.uniqueName(lib.sanitizeName(title), ext,
-    (file) => reserved.has(key(file)) || fs.existsSync(path.join(folder, file)));
-  reserved.add(key(`${name}.${ext}`));
+  let name = null;
+  const reserve = (base) => {
+    name = lib.uniqueName(lib.sanitizeName(base), ext,
+      (file) => reserved.has(key(file)) || fs.existsSync(path.join(folder, file)));
+    reserved.add(key(`${name}.${ext}`));
+  };
   const temp = path.join(app.getPath('userData'), 'tmp', id);
+  const metaFile = path.join(temp, 'meta.json');
+  if (format === 'mp3') {
+    fs.rmSync(temp, { recursive: true, force: true });
+    fs.mkdirSync(temp, { recursive: true });
+    args.push(metaFile);
+  } else {
+    reserve(title);
+  }
 
   let stream = -1;
   let current = null;
@@ -115,14 +138,33 @@ async function download(id, format, quality, folder) {
       ...args, '--no-playlist', '--newline', '--no-mtime',
       '--progress-template',
       'download:PROGRESS %(info.format_id)s %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
-      '-P', `home:${folder}`, '-P', `temp:${temp}`,
-      '-o', `${name.replace(/%/g, '%%')}.%(ext)s`,
+      '-P', `home:${format === 'mp3' ? temp : folder}`, '-P', `temp:${temp}`,
+      '-o', format === 'mp3' ? 'audio.%(ext)s' : `${name.replace(/%/g, '%%')}.%(ext)s`,
       '--', ytdlp.videoUrl(id),
     ], { onLine, signal });
+    if (format === 'mp3') {
+      send({ id, state: 'processing' });
+      const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8').split('\n')[0]);
+      const song = lib.songInfo(meta);
+      const cover = await ytdlp.fetchCover(id, path.join(temp, 'cover.jpg'), signal);
+      reserve(song.artist ? `${song.artist} - ${song.title}` : song.title);
+      // Nejdřív do dočasné složky, ať po zrušení nezůstane půlka souboru
+      const tagged = path.join(temp, 'tagged.mp3');
+      const tags = { title: song.title, artist: song.artist, album: song.album };
+      const input = path.join(temp, 'audio.mp3');
+      try {
+        await ytdlp.tagMp3({ input, output: tagged, cover, tags }, signal);
+      } catch (err) {
+        if (signal.aborted || !cover) throw err;
+        logError(`obal ${id}`, err);
+        await ytdlp.tagMp3({ input, output: tagged, cover: null, tags }, signal);
+      }
+      fs.copyFileSync(tagged, path.join(folder, `${name}.${ext}`), fs.constants.COPYFILE_EXCL);
+    }
     const size = fs.statSync(path.join(folder, `${name}.${ext}`)).size;
     send({ id, state: 'done', size });
   } finally {
-    reserved.delete(key(`${name}.${ext}`));
+    if (name) reserved.delete(key(`${name}.${ext}`));
     fs.rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }, () => {});
   }
 }
@@ -133,6 +175,7 @@ ipcMain.handle('video', async (_e, id) => {
   try {
     return await loadVideo(link.id);
   } catch (err) {
+    if (err.message !== 'Zrušeno') logError(`načtení ${link.id}`, err);
     return { error: err.message };
   }
 });
@@ -163,10 +206,22 @@ ipcMain.handle('download', async (_e, { ids, format, quality }) => {
     send({ id, state: 'queued' });
   });
   await Promise.all(batch.map((id) => downloadQueue(async () => {
+    const { signal } = jobs.get(id);
     try {
-      await download(id, format, quality, folder);
+      // YouTube občas selže náhodně, proto jeden tichý pokus navíc
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await download(id, format, quality, folder);
+          break;
+        } catch (err) {
+          if (signal.aborted) throw err;
+          logError(`stahování ${id}, pokus ${attempt}`, err);
+          if (attempt === 2) throw err;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+      }
     } catch (err) {
-      send({ id, state: jobs.get(id).signal.aborted ? 'cancelled' : 'error', message: err.message });
+      send({ id, state: signal.aborted ? 'cancelled' : 'error', message: err.message });
     } finally {
       jobs.delete(id);
     }
@@ -196,6 +251,19 @@ function createWindow() {
     icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
     title: 'vid-get',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true },
+  });
+  win.on('close', (e) => {
+    if (!jobs.size) return;
+    const answer = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      title: 'vid-get',
+      message: 'Ještě se stahuje. Opravdu zavřít?',
+      detail: 'Nedokončené soubory se zahodí.',
+      buttons: ['Pokračovat ve stahování', 'Zavřít'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (answer === 0) e.preventDefault();
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
