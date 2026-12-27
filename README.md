@@ -7,7 +7,7 @@ Desktopová appka pro Windows na hromadné stahování videí (MP4) a zvuku (MP3
 - Vlož jeden nebo víc odkazů (Ctrl+V). Každé video se objeví jako bublinka s názvem, kliknutím ji odstraníš.
 - Odkaz na playlist se rozbalí na jednotlivá videa. U videa z playlistu se bere jen to video.
 - MP4 až do 4K (nabízejí se jen rozlišení, která videa opravdu mají), MP3 128 až 320 kbps. U každé položky i celkem vidíš odhadovanou velikost.
-- Stahuje se do `Downloads\vid-get_dd-mm-yy`.
+- Stahuje se do `Downloads\vid-get_dd-mm-yy`. Soubor se jmenuje podle titulu videa.
 
 ## Spuštění a instalace
 

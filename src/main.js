@@ -54,16 +54,13 @@ async function download(id, format, quality, folder) {
   if (signal.aborted) throw new Error('Zrušeno');
 
   const ext = format;
-  let label;
   let args;
   let weights = [1];
   if (format === 'mp3') {
-    label = `${quality}k`;
     args = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', `${quality}K`];
   } else {
     const pick = lib.pickVideo(formats, quality);
     if (!pick) throw new Error('Video nemá žádnou obrazovou stopu');
-    label = `${pick.res}p`;
     const ids = [pick.video, pick.audio].filter(Boolean).map((f) => f.format_id).join('+');
     const fallback = `bv*[height<=${quality}]+ba/b[height<=${quality}]/bv*+ba/b`;
     args = ['-f', `${ids}/${fallback}`, '--merge-output-format', 'mp4', '--remux-video', 'mp4'];
@@ -74,7 +71,7 @@ async function download(id, format, quality, folder) {
 
   fs.mkdirSync(folder, { recursive: true });
   const key = (file) => path.join(folder, file).toLowerCase();
-  const name = lib.uniqueName(`${lib.sanitizeName(title)} (${label})`, ext,
+  const name = lib.uniqueName(lib.sanitizeName(title), ext,
     (file) => reserved.has(key(file)) || fs.existsSync(path.join(folder, file)));
   reserved.add(key(`${name}.${ext}`));
   const temp = path.join(app.getPath('userData'), 'tmp', id);
