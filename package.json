@@ -1,0 +1,46 @@
+{
+  "name": "vid-get",
+  "productName": "vid-get",
+  "version": "1.0.0",
+  "description": "Hromadné stahování videí a zvuku z YouTube",
+  "author": "Marek Doupovec",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "fetch-bins": "node scripts/fetch-bins.js",
+    "icon": "electron scripts/make-icon.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "cz.bacilek.vidget",
+    "files": [
+      "src/**/*",
+      "assets/icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

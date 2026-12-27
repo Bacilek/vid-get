@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>vid-get</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <input id="input" type="text" placeholder="Vlož odkaz z YouTube…" spellcheck="false" autofocus>
+    <p id="hint"></p>
+  </header>
+
+  <main>
+    <div id="chips"></div>
+    <p id="empty">Zásobník je prázdný.<br>Stačí stisknout Ctrl+V.</p>
+  </main>
+
+  <footer>
+    <div class="row">
+      <div id="formats" class="segmented">
+        <button data-format="mp4">MP4</button>
+        <button data-format="mp3">MP3</button>
+      </div>
+      <select id="quality"></select>
+      <div id="total"></div>
+    </div>
+    <div class="row">
+      <button id="clear" class="ghost">Vyprázdnit</button>
+      <button id="open" class="ghost" hidden>Otevřít složku</button>
+      <button id="go" class="primary" disabled>Stáhnout</button>
+    </div>
+  </footer>
+
+  <script src="../lib.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
